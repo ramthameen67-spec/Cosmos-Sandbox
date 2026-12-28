@@ -1,0 +1,10 @@
+{
+  "name": "com.cosmos.projectsetup",
+  "version": "1.0.0",
+  "displayName": "Cosmos Project Setup",
+  "description": "URP pipeline asset, boot scene and build hook for Cosmos Sandbox.",
+  "unity": "6000.3",
+  "dependencies": {
+    "com.unity.render-pipelines.universal": "17.3.0"
+  }
+}
