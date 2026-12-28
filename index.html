@@ -1,0 +1,69 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Cosmos Sandbox</title>
+<meta name="claude:search" content="Cosmos Sandbox is a 3D space simulator in the style of a universe sandbox. Orbit the camera around the Sun and planets under real gravity, change their mass, add or delete worlds, and view a light-bending black hole.">
+<style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px system-ui,sans-serif;color:#eef}canvas{display:block;touch-action:none}
+div.bar{position:fixed;left:0;right:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:8px}#top{top:env(safe-area-inset-top,0px)}#bot{bottom:env(safe-area-inset-bottom,0px)}
+button{background:#14161fdd;color:#eef;border:1px solid #fff2;border-radius:10px;padding:10px 13px;font:inherit}button.on{background:#453cc2}#info{position:fixed;left:10px;bottom:calc(70px + env(safe-area-inset-bottom,0px));white-space:pre;background:#0d0f16cc;padding:8px 12px;border-radius:10px;pointer-events:none}</style>
+<div class="bar" id="top"></div><div id="info">Building worlds…</div><div class="bar" id="bot"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.prepend(R.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.01,4000),V=THREE.Vector3;
+const hash=(x,y,z)=>{let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1440662683);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+function noise(x,y,z){const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z);x-=X;y-=Y;z-=Z;x*=x*(3-2*x);y*=y*(3-2*y);z*=z*(3-2*z);const L=(a,b,t)=>a+(b-a)*t,f=(j,k)=>L(hash(X,Y+j,Z+k),hash(X+1,Y+j,Z+k),x);return L(L(f(0,0),f(1,0),y),L(f(0,1),f(1,1),y),z)}
+const fbm=(x,y,z,n=5)=>{let s=0,a=.5;for(let i=0;i<n;i++){s+=a*noise(x,y,z);x*=2.03;y*=2.03;z*=2.03;a/=2}return s};
+const mix=(a,b,t)=>{t=Math.max(0,Math.min(1,t));return a.map((v,i)=>v+(b[i]-v)*t)};
+function tex(type,seed){const w=512,h=256,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h);
+for(let j=0;j<h;j++){const la=(.5-(j+.5)/h)*Math.PI;for(let i=0;i<w;i++){const lo=i/w*2*Math.PI,x=Math.cos(la)*Math.cos(lo),y=Math.sin(la),z=-Math.cos(la)*Math.sin(lo),s=seed*7.3;
+const n=fbm(x*2+s,y*2,z*2),d=fbm(x*9,y*9+s,z*9,4);let col,a=0;
+if(type==='earth'){const e=fbm(x*1.7+n+s,y*1.7+d*.6,z*1.7,6);const land=e>.79;col=land?mix(mix([42,86,35],[175,145,90],(fbm(x*3,y*3,z*3+9)-.4)*5),[120,105,90],(e-.88)*12):mix([28,90,125],[6,22,60],(.79-e)*9);
+if(Math.abs(y)+d*.15>.93)col=[235,240,248];a=land&&d>.55&&hash(i,j,3)>.8?255:0;const cl=fbm(x*3+n*2,y*5,z*3+s,6);col=mix(col,[245,247,250],(cl-.48)*5)}
+else if(type==='gas'||type==='pale'||type==='ice'){const b=.5+.5*Math.sin(y*(type==='ice'?9:22)+n*7+d*2);col=type==='gas'?mix([232,220,196],[156,100,68],b):type==='pale'?mix([228,210,164],[176,150,108],b):mix([80,135,215],[120,180,225],b*.6+seed%2*.4);
+if(type==='gas'&&((lo-2.2)/.35)**2+((la+.38)/.12)**2<1)col=[185,90,60]}
+else if(type==='venus')col=mix([200,160,90],[240,225,180],fbm(x*2+d,y*6,z*2)*1.6-.3);
+else{const base=type==='mars'?[[140,66,36],[205,135,85]]:[[90,86,82],[180,176,170]];col=mix(base[0],base[1],(n-.35)*2.2);const cr=noise(x*14+s,y*14,z*14);const k=1+(d-.5)*.7-(cr>.72?.25:0)+(cr>.68&&cr<=.72?.2:0);col=col.map(v=>v*k);if(type==='mars'&&Math.abs(y)>.94)col=[235,235,240]}
+const p=(j*w+i)*4;im.data.set([col[0],col[1],col[2],255-a],p)}}
+const t=new THREE.DataTexture(new Uint8Array(im.data.buffer),w,h,THREE.RGBAFormat);t.flipY=true;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t}
+const VS='varying vec2 u;varying vec3 n,w;void main(){u=uv;n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}';
+const sun={value:new V()};
+const planetMat=(t,air)=>new THREE.ShaderMaterial({uniforms:{m:{value:t},sun,air:{value:new THREE.Color(air)}},vertexShader:VS,fragmentShader:'uniform sampler2D m;uniform vec3 sun,air;varying vec2 u;varying vec3 n,w;void main(){vec4 t=texture2D(m,u);vec3 N=normalize(n),L=normalize(sun-w),E=normalize(cameraPosition-w);float d=dot(N,L),day=smoothstep(-.1,.35,d),rim=pow(1.-max(dot(N,E),0.),3.);vec3 c=t.rgb*(max(d,0.)*1.25+.015)+air*rim*day*1.4+vec3(1.,.72,.35)*(1.-t.a)*(1.-day)*1.3;gl_FragColor=vec4(c,1.);}'});
+const haloMat=(col,p,k)=>new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(col)},sun},vertexShader:VS,fragmentShader:`uniform vec3 c,sun;varying vec3 n,w;void main(){vec3 N=normalize(n),E=normalize(cameraPosition-w);float a=pow(max(dot(-N,E),0.),${p});float d=${k?'smoothstep(-.35,.5,dot(N,normalize(sun-w)))':'1.'};gl_FragColor=vec4(c*a*d*${k?'2.6':'1.4'},1.);}`,side:THREE.BackSide,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false});
+const ball=new THREE.SphereGeometry(1,64,48);
+{const p=[],c=[];for(let i=0;i<5000;i++){const v=new V().randomDirection();if(i%2)v.y*=.15,v.normalize().applyAxisAngle(new V(1,0,0),.9);v.multiplyScalar(1500);p.push(v.x,v.y,v.z);const b=Math.random()**3*.8+.2;c.push(b,b*.95,b*(.85+Math.random()*.3))}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:1.6,sizeAttenuation:false,vertexColors:true})))}
+const G=4*Math.PI*Math.PI,E=3e-6,S=10;let bodies=[],sel,paused=false,speed=10,yaw=.6,pitch=.5,dist=45,hole=false,made=0;
+function add(name,type,mass,r,a,air,ang=Math.random()*7){const o=new THREE.Group(),star=type==='sun';
+const mesh=new THREE.Mesh(ball,star?new THREE.ShaderMaterial({uniforms:{t:{value:0}},vertexShader:'varying vec3 p,n,w;void main(){p=position;n=normalize(mat3(modelMatrix)*normal);w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',fragmentShader:'uniform float t;varying vec3 p,n,w;float h(vec3 q){return fract(sin(dot(q,vec3(12.9,78.2,37.7)))*43758.5);}float s(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}void main(){float g=s(p*28.+t)*.5+s(p*70.-t)*.3+s(p*6.+t*.3)*.4;float mu=max(dot(normalize(n),normalize(cameraPosition-w)),0.);vec3 c=mix(vec3(.75,.2,.02),vec3(1.,.85,.45),smoothstep(.35,.95,g));gl_FragColor=vec4(c*(.45+.8*mu),1.);}'}):planetMat(tex(type,++made),air));
+mesh.scale.setScalar(r);o.add(mesh);if(star||air){const h=new THREE.Mesh(ball,haloMat(star?0xff8a30:air,star?'2.5':'1.6',!star));h.scale.setScalar(r*(star?1.7:1.13));o.add(h)}
+if(name==='Saturn'){const g=new THREE.RingGeometry(r*1.25,r*2.3,128,1),m=new THREE.ShaderMaterial({uniforms:{a:{value:r*1.25},b:{value:r*2.3}},vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform float a,b;varying vec2 q;void main(){float x=(length(q)-a)/(b-a);float o=(.55+.25*sin(x*90.)+.2*sin(x*230.))*(x>.69&&x<.76?.1:1.)*(x<.28?.35:1.);gl_FragColor=vec4(.82,.74,.6,o);}',side:2,transparent:true,depthWrite:false});const ring=new THREE.Mesh(g,m);ring.rotation.x=-1.25;o.add(ring)}
+const s=bodies[0],v=s?Math.sqrt(G*(s.mass+mass)/a):0,C=Math.cos(ang),N=Math.sin(ang);
+const b={name,mass,r,o,mesh,p:new V(a*C,0,-a*N),v:new V(-v*N,0,-v*C),line:new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x4a6ac0,transparent:true,opacity:.5})),trail:[]};
+if(s)b.p.add(s.p),b.v.add(s.v);scene.add(o,b.line);bodies.push(b);return b}
+function remove(b){scene.remove(b.o,b.line);bodies=bodies.filter(x=>x!==b);if(sel===b)sel=bodies[0]}
+function reset(){[...bodies].forEach(remove);add('Sun','sun',1,1.6,0);
+[['Mercury','rock',.055,.25,.387,0],['Venus','venus',.815,.45,.723,0xe0b060],['Earth','earth',1,.5,1,0x3a80ff],['Mars','mars',.107,.34,1.524,0xc07050],['Jupiter','gas',318,1.15,5.2,0xb09070],['Saturn','pale',95,.95,9.54,0xb0a070],['Uranus','ice',14.5,.7,19.2,0x60b0d0],['Neptune','ice',17,.68,30,0x4070ff]].forEach(q=>add(q[0],q[1],q[2]*E,q[3],q[4],q[5]));sel=bodies[0]}
+function acc(){bodies.forEach(b=>b.a=new V());for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){const A=bodies[i],B=bodies[j],d=B.p.clone().sub(A.p),r=Math.max(d.length(),.01),f=G/(r*r*r);A.a.addScaledVector(d,f*B.mass);B.a.addScaledVector(d,-f*A.mass)}}
+function step(dt){const n=Math.min(600,Math.ceil(dt/.001)),h=Math.min(dt/n,.002);acc();for(let k=0;k<n;k++){bodies.forEach(b=>{b.v.addScaledVector(b.a,h/2);b.p.addScaledVector(b.v,h)});acc();bodies.forEach(b=>b.v.addScaledVector(b.a,h/2))}
+for(const A of bodies)for(const B of bodies)if(A!==B&&A.mass>=B.mass&&bodies.includes(A)&&bodies.includes(B)&&A.p.distanceTo(B.p)<.03){const m=A.mass+B.mass;A.v.multiplyScalar(A.mass/m).addScaledVector(B.v,B.mass/m);A.mass=m;remove(B)}}
+const bhScene=new THREE.Scene(),bhCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),U={c:{value:new V()},a:{value:1},t:{value:0}};
+bhScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:U,vertexShader:'varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position,1.);}',fragmentShader:'uniform vec3 c;uniform float a,t;varying vec2 q;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}void main(){vec3 f=-normalize(c),r=normalize(cross(f,vec3(0,1,0))),u=cross(r,f);vec3 v=normalize(f+.55*(q.x*max(a,1.)*r+q.y/min(a,1.)*u)),p=c,L=cross(p,v);float h2=dot(L,L),al=0.;vec3 col=vec3(0);bool in_=false;for(int i=0;i<220;i++){float r2=dot(p,p),R=sqrt(r2);if(R<1.){in_=true;break;}if(R>45.&&dot(p,v)>0.)break;float dt=clamp(.1*R,.04,2.);v-=1.5*h2/(r2*r2*R)*p*dt;vec3 n=p+v*dt;if(n.y*p.y<0.){vec3 x=mix(p,n,p.y/(p.y-n.y));float d=length(x);if(d>2.6&&d<13.){float g=atan(x.z,x.x)-t*5./pow(d,1.5);float s=.6+.25*sin(d*7.+sin(g*3.)*2.)+.2*sin(d*19.+g*2.);float dop=1.+.45*dot(normalize(vec3(-x.z,0,x.x)),-normalize(v))*sqrt(2.6/d);float I=pow(2.6/d,1.6)*smoothstep(2.6,3.3,d)*(1.-smoothstep(8.,13.,d))*s*dop*dop*2.6;col+=(1.-al)*mix(vec3(.9,.4,.13),vec3(1.,.93,.8),clamp(I,0.,1.))*I;al+=(1.-al)*clamp(I,0.,.94);}}p=n;}if(!in_){vec3 d=floor(normalize(v)*230.);col+=(1.-al)*step(.996,h(d))*h(d+7.);}gl_FragColor=vec4(1.-exp(-col*1.3),1.);}'})));
+const $=id=>document.getElementById(id),btn=(bar,label,fn)=>{const e=document.createElement('button');e.textContent=label;e.onclick=()=>fn(e);$(bar).append(e);return e};
+btn('top','Solar System',()=>{hole=false;reset();dist=45});btn('top','Black Hole',()=>{hole=true;dist=24;pitch=.12});btn('top','Add planet',()=>{hole=false;sel=add('World '+(made+1),['earth','mars','gas','ice','rock'][made%5],E,.45,.6+Math.random()*3.5,0x5080c0)});
+btn('bot','Pause',e=>{paused=!paused;e.textContent=paused?'Play':'Pause'});const sp=btn('bot','10 days/s',e=>{speed={1:10,10:50,50:200,200:1}[speed];e.textContent=speed+' days/s'});
+btn('bot','Mass ×2',()=>sel&&(sel.mass*=2));btn('bot','Mass ½',()=>sel&&(sel.mass/=2));btn('bot','Delete',()=>sel&&sel!==bodies[0]&&remove(sel));btn('bot','Next',()=>sel=bodies[(bodies.indexOf(sel)+1)%bodies.length]);
+const el=R.domElement,ptr=new Map();let moved=0,pinch=0;const zoom=k=>dist=Math.max(hole?7:sel.r*3,Math.min(hole?40:200,dist*k));
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1)moved=0};
+el.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+if(ptr.size===1){yaw-=dx*.006;pitch=Math.max(-1.5,Math.min(1.5,pitch+dy*.006))}else{const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;moved=99}};
+el.onpointerup=el.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0;if(moved<8&&!hole){let best=40;bodies.forEach(b=>{const q=b.o.position.clone().project(cam),d=Math.hypot((q.x+1)*innerWidth/2-e.clientX,(1-q.y)*innerHeight/2-e.clientY);if(q.z<1&&d<best)best=d,sel=b,zoom(1)})}};
+el.onwheel=e=>zoom(e.deltaY>0?1.1:.9);
+const size=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();U.a.value=cam.aspect};onresize=size;size();
+let last=0,frame=0;function loop(ms){const dt=Math.min((ms-last)/1000,.05);last=ms;requestAnimationFrame(loop);
+const off=new V(Math.cos(pitch)*Math.cos(yaw),Math.sin(pitch),Math.cos(pitch)*Math.sin(yaw)).multiplyScalar(dist);
+if(hole){U.c.value.copy(off);if(!paused)U.t.value+=dt;$('info').textContent='Black hole\nDrag to look around, pinch to zoom';R.render(bhScene,bhCam);return}
+if(!paused)step(speed*dt/365.25);frame++;
+for(const b of bodies){b.o.position.copy(b.p).multiplyScalar(S);if(!paused){b.mesh.rotation.y+=dt*.15;if(frame%3===0&&b!==bodies[0]){b.trail.push(b.o.position.clone());if(b.trail.length>400)b.trail.shift();b.line.geometry.setFromPoints(b.trail)}}}
+const s=bodies[0];sun.value.copy(s.o.position);s.mesh.material.uniforms.t.value+=dt*.6;
+cam.position.copy(sel.o.position).add(off);cam.lookAt(sel.o.position);
+$('info').textContent=sel.name+'\n'+(sel===s?sel.mass.toFixed(2)+' Suns':(sel.mass/E).toPrecision(3)+' Earths\n'+sel.p.distanceTo(s.p).toFixed(2)+' AU from the Sun');R.render(scene,cam)}
+setTimeout(()=>{reset();requestAnimationFrame(loop)},50);
+</script>
