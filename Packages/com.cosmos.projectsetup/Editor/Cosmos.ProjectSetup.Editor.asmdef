@@ -1,0 +1,8 @@
+{
+  "name": "Cosmos.ProjectSetup.Editor",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": true
+}

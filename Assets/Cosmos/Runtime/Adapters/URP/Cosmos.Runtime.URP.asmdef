@@ -1,0 +1,14 @@
+{
+  "name": "Cosmos.Runtime.URP",
+  "rootNamespace": "Cosmos.Runtime.Urp",
+  "references": [ "Cosmos.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime" ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [ "COSMOS_HAS_URP" ],
+  "versionDefines": [ { "name": "com.unity.render-pipelines.universal", "expression": "12.0.0", "define": "COSMOS_HAS_URP" } ],
+  "noEngineReferences": false
+}

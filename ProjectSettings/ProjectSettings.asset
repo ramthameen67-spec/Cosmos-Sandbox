@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!129 &1
+PlayerSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 24
+  productGUID: d4faf014843c5a238e9c81f8a212b107
+  defaultScreenOrientation: 4
+  targetDevice: 2
+  companyName: C4T4L0G
+  productName: Cosmos Sandbox
+  m_ActiveColorSpace: 1
+  allowedAutorotateToPortrait: 1
+  allowedAutorotateToPortraitUpsideDown: 1
+  allowedAutorotateToLandscapeRight: 1
+  allowedAutorotateToLandscapeLeft: 1
+  bundleVersion: 0.2
+  applicationIdentifier:
+    Android: com.c4t4l0g.cosmossandbox
+    Standalone: com.c4t4l0g.cosmossandbox
+  overrideDefaultApplicationIdentifier: 1
+  AndroidBundleVersionCode: 1
+  AndroidMinSdkVersion: 25
+  AndroidTargetSdkVersion: 0
+  AndroidTargetArchitectures: 2
+  scriptingBackend:
+    Android: 1
+  activeInputHandler: 1
